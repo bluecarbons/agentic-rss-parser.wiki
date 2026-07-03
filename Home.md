@@ -1,4 +1,4 @@
-# agentic-rss-parser Wiki
+# Agentic-RSS-Parser Wiki
 
 Welcome to the official documentation for **agentic-rss-parser v1.4.0** — an open-source, Node.js RSS/Atom parser with built-in heuristic and LLM-based relevance analysis, deduplication, enrichment, pluggable storage, a CLI, and an MCP server.
 
