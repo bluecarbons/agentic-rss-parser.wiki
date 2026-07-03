@@ -17,6 +17,7 @@ Welcome to the official documentation for **agentic-rss-parser v1.4.0** — an o
 | [Testing](Testing) | Running tests, writing new ones, deterministic patterns |
 | [Contributing](Contributing) | Branch workflow, PR checklist, sprint conventions |
 | [Changelog](Changelog) | Version history |
+| [Readme](Readme) | Read Me |
 
 ## At a Glance
 
