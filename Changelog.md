@@ -4,6 +4,11 @@ All notable changes are documented here. Format follows [Keep a Changelog](https
 
 ---
 
+## [v1.4.1] — 2026-07-06 
+
+### Enhanced 
+-Security & cohesion audit: createRequire replaces bare require() in storage.js (ESM correctness), cli.js now imports DEFAULT_DB_PATH from the shared core/db-path.js module, CLI usage message corrected to agentic-rss binary name.
+
 ## [1.4.0] — 2026-07-03
 
 ### Added
