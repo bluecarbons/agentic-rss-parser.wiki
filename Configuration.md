@@ -79,11 +79,63 @@ Set via `ParserOptions` on the `createParser()` constructor:
 const parser = createParser({
   timeout: 5000,        // 5 s per feed fetch (default: 10 000)
   maxRedirects: 3,      // follow up to 3 redirects (default: 5)
+  retries: 2,           // retry 429/5xx/network errors (default: 2, max: 5)
+  userAgent: 'MyBot/1.0',
   headers: {
     'User-Agent': 'MyBot/1.0'
   }
 });
 ```
+
+Retries respect the response's `Retry-After` header when present. `userAgent` is a convenience for setting the UA without building a full `headers` object — resolution priority is `headers['user-agent']` > `userAgent` option > package default.
+
+### Conditional GET (ETag / If-Modified-Since)
+
+Internally, the HTTP layer accepts `etag` and `lastModified` options and sends `If-None-Match` / `If-Modified-Since`, returning `null` on a `304 Not Modified` so unchanged feeds are skipped without re-parsing. `createFeedWatcher` and `runAgenticParser` apply this automatically per feed — there is no separate public function to call directly; it's not part of the exported API surface.
+
+## Continuous polling with `createFeedWatcher`
+
+For long-running processes that should keep watching feeds rather than run once, use `createFeedWatcher` instead of calling `runAgenticParser` on a timer yourself:
+
+```js
+import { createFeedWatcher } from 'agentic-rss-parser';
+
+const watcher = createFeedWatcher({
+  feedUrls: ['https://hnrss.org/frontpage', 'https://blog.nodejs.org/en/feed'],
+  intervalMs: 5 * 60_000,   // poll every 5 minutes (default 60 000, floor 1 000)
+  dbPath: './data/rss-agent.db',
+  fetchFullArticle: true
+});
+
+watcher.on('result', ({ item, analysis }) => { /* new relevant item */ });
+watcher.on('feedError', ({ feedUrl, error }) => { /* per-feed failure */ });
+watcher.start();
+```
+
+`parserOptions` may be a plain object or a `(feedUrl) => ParserOptions` resolver — useful for setting a different `User-Agent` or header set per feed. See [API Reference](API-Reference) for the full event list.
+
+## Importing subscriptions with `parseOpml`
+
+```js
+import { parseOpml } from 'agentic-rss-parser';
+import { readFileSync } from 'node:fs';
+
+const { feeds } = parseOpml(readFileSync('./subscriptions.opml', 'utf8'));
+const feedUrls = feeds.map((f) => f.xmlUrl);
+```
+
+## Exporting to a vector database
+
+`storage.exportForEmbedding()` formats stored analyses for ingestion into any vector store:
+
+```js
+const docs = storage.exportForEmbedding({ decision: 'relevant', limit: 200 });
+// pass docs[i].text through your embedding model, store with docs[i].metadata
+```
+
+## Pruning old data
+
+For a `createFeedWatcher` running indefinitely, call `storage.pruneOlderThan(ttlDays)` periodically (e.g. on a daily cron or in a `poll` event handler) to bound database growth.
 
 ## Custom fields
 

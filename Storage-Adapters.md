@@ -87,6 +87,27 @@ Each returned row contains:
 
 ---
 
+## `exportForEmbedding(opts?)` — vector database export
+
+Available on both `createStorage()` and `createMemoryStorage()`. Formats stored analyses into ready-to-embed documents:
+
+```js
+const docs = storage.exportForEmbedding({
+  feedUrl: 'https://example.com/feed',  // optional filter
+  decision: 'relevant',                 // default 'relevant'
+  limit: 100                            // default 100
+});
+
+// docs[i] = {
+//   id, text: "Title: ...\nSummary: ...\nImpact: ...\nTags: ...",
+//   metadata: { itemId, feedUrl, link, decision, confidence, publishedAt, createdAt }
+// }
+```
+
+Pass `docs[i].text` through your embedding model and store the vector with `docs[i].metadata` in Pinecone, Chroma, pgvector, or any other vector store.
+
+---
+
 ## Writing a custom adapter
 
 Any backend works. Example using `better-sqlite3` for Node 18/20:

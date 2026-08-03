@@ -47,8 +47,11 @@ Fetch and agentically analyse an RSS or Atom feed.
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `url` | `string` | required | RSS or Atom feed URL |
-| `limit` | `number` | `10` | Max items to return |
+| `limit` | `number` | `10` | Max items to return (1–1000) |
 | `provider` | `'heuristic'\|'openai'\|'anthropic'\|'local'` | `'heuristic'` | Analysis backend |
+| `apiKey` | `string` | — | API key for `openai`/`anthropic`. Falls back to `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` from the MCP server process's environment when omitted. Not required for `heuristic`/`local`. |
+| `model` | `string` | provider default | Override the model ID for the selected provider |
+| `baseURL` | `string` | — | Override the provider's API base URL (e.g. a self-hosted OpenAI-compatible endpoint) |
 
 **Returns:** JSON object `{ results, feedErrors }` where `results` is `Array<{ item, analysis }>`.
 
@@ -59,7 +62,9 @@ Fetch and agentically analyse an RSS or Atom feed.
   "arguments": {
     "url": "https://hnrss.org/frontpage",
     "limit": 5,
-    "provider": "heuristic"
+    "provider": "anthropic",
+    "apiKey": "sk-ant-...",
+    "model": "claude-sonnet-4-6"
   }
 }
 ```

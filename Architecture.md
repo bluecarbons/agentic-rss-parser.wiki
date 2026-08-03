@@ -14,21 +14,30 @@ agentic-rss-parser/
 │   ├── fetch-article.js      fetchFullArticle — fetches + strips HTML
 │   ├── tools.js              Alias → re-exports index.js (backward compat)
 │   ├── cli.js                agentic-rss CLI entry point
+│   ├── watcher.js            createFeedWatcher — continuous polling EventEmitter
 │   ├── core/
 │   │   ├── parser.js         parseXml, parseFeedXml, stripHtml
-│   │   ├── http.js           fetchTextWithRedirects, assertHttpUrl
+│   │   ├── opml.js           parseOpml — OPML subscription-list parser
+│   │   ├── http.js           fetchTextWithRedirects, assertHttpUrl, assertResolvedHostSafe
 │   │   └── db-path.js        DEFAULT_DB_PATH — single source of truth
 │   ├── adapters/
 │   │   └── provider.js       createAnalyzer — dispatches to heuristic/openai/anthropic/local
 │   └── mcp/
 │       └── server.js         JSON-RPC MCP server (stdio transport)
 └── test/
-    ├── parser-compat.test.js
-    ├── xml-parser.test.js
-    ├── strip-html.test.js
-    ├── storage-memory.test.js
+    ├── audit-fixes.test.js
+    ├── compat.test.js
+    ├── compat-custom-fields.test.js
+    ├── compat-parity.test.js
     ├── concurrency.test.js
-    ├── heuristic.test.js
+    ├── core-parser.test.js
+    ├── dynamic-options.test.js
+    ├── export.test.js
+    ├── fixtures.test.js
+    ├── opml.test.js
+    ├── parser.test.js
+    ├── storage-memory.test.js
+    ├── watcher.test.js
     └── fixtures/
 ```
 
@@ -81,4 +90,5 @@ The MCP server wraps all `tools/call` dispatch in an in-process semaphore (`enqu
 - **Prompt sanitization** — `sanitizeForPrompt()` strips control characters and collapses newlines before interpolating untrusted feed content into LLM prompts.
 - **Signal sanitization** — `sanitizeSignal()` restricts heuristic signal strings to `[a-z0-9\-_\s]`.
 - **URL validation** — `assertHttpUrl()` rejects non-HTTP(S) URLs before any network call.
-- **Response size cap** — LLM responses over 1 MB are rejected before `JSON.parse`.
+- **DNS-rebinding protection** — `assertResolvedHostSafe()` resolves the hostname and rejects the request if any returned address is private, loopback, link-local, or carrier-grade-NAT — closing the gap where a hostname resolves to a blocked address rather than embedding one literally. Checked before the initial request and again after every redirect hop.
+- **Streaming response size caps** — `readBodyWithCap()` counts bytes incrementally as a response streams in and aborts the connection the moment the 5 MB (feed) / 1 MB (LLM) cap is exceeded, regardless of any `Content-Length` header claim.

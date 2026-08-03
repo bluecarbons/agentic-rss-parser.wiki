@@ -4,6 +4,34 @@ All notable changes are documented here. Format follows [Keep a Changelog](https
 
 ---
 
+## [1.6.1] — 2026-07-30
+
+### Fixed
+- `package.json` — added `urlStrings: true` to the `socket.ignore` block to suppress false-positive static-analysis alerts on Socket.dev given the package's zero-dependency, intentionally networked design
+- `README.md` — release banner updated to v1.6.1
+
+## [1.6.0] — 2026-07-30
+
+### Added
+- `parseOpml(xmlString)` — zero-dependency OPML Outline XML parser, returning structured feed lists with categories and URLs
+- `createFeedWatcher(config)` — continuous background polling `EventEmitter` with automatic conditional-GET headers and `result` / `poll` / `feedError` / `error` / `stop` events
+- `storage.exportForEmbedding(opts?)` on both `createStorage` and `createMemoryStorage` — formats stored analyses into vector-database-ready `{ text, metadata }` documents
+- `runAgenticParser`'s `parserOptions` now accepts a dynamic resolver function `(feedUrl) => ParserOptions`, enabling custom per-feed User-Agents and headers
+
+## [1.5.0] — 2026-07-19
+
+### Security
+- **DNS-rebinding gap closed** — `assertHttpUrl()` previously only inspected the literal hostname string. Added `assertResolvedHostSafe()`, an async DNS-aware check run before the initial request and after every redirect hop, rejecting the request if any resolved address is private, loopback, link-local, or carrier-grade-NAT
+- **Missing IPv6 link-local range** — the private-address check now covers `fe80::/10` and IPv4-mapped IPv6 literals (`::ffff:a.b.c.d`)
+- **True streaming size caps** — the 5 MB feed / 1 MB LLM-response caps previously relied on `content-length` (absent on chunked responses, or forgeable) and only checked *after* the full body had buffered. Replaced with `readBodyWithCap()`, which counts bytes incrementally and aborts the connection the instant the cap is exceeded
+
+### Fixed
+- Unquoted-attribute regex no longer truncates values containing `/` — this broke the most common unquoted attribute in the wild, a URL (`<link href=http://example.com/feed>`)
+- MCP server's `fetch_rss_feed` `provider` argument previously had no way to receive credentials — added `apiKey` / `model` / `baseURL` tool arguments with environment-variable fallback
+- CLI gained `--provider`, `--api-key`, `--model`, and `--base-url` flags — previously the CLI had no way to select an LLM provider at all
+- Fixed a `maxItems` race across concurrently-processed feeds that could let the total slightly exceed the configured cap
+- Removed a stale "Built on fast-xml-parser" reference in `package.json` — the package has zero runtime dependencies and always used a hand-rolled parser
+
 ## [v1.4.1] — 2026-07-06 
 
 ### Enhancement 

@@ -13,18 +13,25 @@ pnpm test
 node --test
 ```
 
-Expected output: **61 passing, 0 failing**.
+Expected output: **75 passing, 0 failing**.
 
 ## Test files
 
 | File | What it tests |
 |---|---|
-| `test/parser-compat.test.js` | `ParserCompat` — rss-parser compat API, custom fields, redirect following, callback style, realistic RSS/Atom fixtures |
-| `test/xml-parser.test.js` | `parseXml` — 24 edge cases: CDATA, namespaces, self-closing tags, entity decoding, quote-aware `>`, large feeds, mixed quotes |
-| `test/strip-html.test.js` | `stripHtml` — 10 cases: block removal, whitespace collapse, event handler neutralisation |
-| `test/storage-memory.test.js` | `createMemoryStorage` — 13 cases: all interface methods, pagination, pruning (3 boundary cases), independence |
+| `test/audit-fixes.test.js` | Security-audit regressions — SSRF/DNS-rebinding, streaming size caps, prompt sanitization |
+| `test/compat.test.js` | `ParserCompat` — rss-parser compat API, redirect following, callback style |
+| `test/compat-custom-fields.test.js` | `customFields` — feed/item extraction and renaming |
+| `test/compat-parity.test.js` | Behavioural parity with the original `rss-parser` API |
 | `test/concurrency.test.js` | `mapWithConcurrency` — all items processed exactly once; concurrency=1 and concurrency=8 produce same result set |
-| `test/heuristic.test.js` | Heuristic analyser — structured decision output |
+| `test/core-parser.test.js` | `parseXml` / `parseFeedXml` / `stripHtml` — CDATA, namespaces, quote-aware `>`, HTML stripping |
+| `test/dynamic-options.test.js` | `parserOptions` as a `(feedUrl) => ParserOptions` resolver function |
+| `test/export.test.js` | `storage.exportForEmbedding()` — document/metadata shape, filters |
+| `test/fixtures.test.js` | Realistic RSS/Atom fixture parsing |
+| `test/opml.test.js` | `parseOpml()` — nested categories, malformed input |
+| `test/parser.test.js` | `runAgenticParser` — end-to-end pipeline, `feedErrors`, `maxItems` |
+| `test/storage-memory.test.js` | `createMemoryStorage` — all interface methods, pagination, pruning boundary cases, independence |
+| `test/watcher.test.js` | `createFeedWatcher` — polling, event emission, start/stop/pollNow |
 
 ## Writing new tests
 

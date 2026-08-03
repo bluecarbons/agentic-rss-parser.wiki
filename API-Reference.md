@@ -168,6 +168,138 @@ createAnalyzer(config?: AnalyzerConfig): Promise<AnalyzerFn>
 
 ---
 
+## `createFeedWatcher(config)`
+
+Create a continuous background polling `EventEmitter` — call `.start()` to begin, `.stop()` to end, `.pollNow()` to trigger an out-of-band poll immediately.
+
+```ts
+createFeedWatcher(config: {
+  feedUrls: string[];
+  intervalMs?: number;        // default 60000, floor 1000
+  parserOptions?: object | ((feedUrl: string) => object);
+  storage?: StorageAdapter;
+  dbPath?: string;
+  fetchFullArticle?: boolean;
+  concurrency?: number;
+  model?: AnalyzerConfig;
+  analyzer?: Function;
+}): FeedWatcher
+```
+
+**Events**
+
+| Event | Payload | Fires |
+|---|---|---|
+| `result` | `{ item, analysis }` | Once per newly ingested item |
+| `poll` | `{ results, feedErrors, timestamp }` | After each poll cycle completes |
+| `feedError` | `{ feedUrl, error }` | On a per-feed fetch/parse error |
+| `error` | `Error` | On an unexpected watcher-level error |
+| `stop` | — | When `.stop()` is called |
+
+```js
+import { createFeedWatcher } from 'agentic-rss-parser';
+
+const watcher = createFeedWatcher({
+  feedUrls: ['https://hnrss.org/frontpage'],
+  intervalMs: 5 * 60_000,
+  dbPath: './data/rss-agent.db'
+});
+
+watcher.on('result', ({ item, analysis }) => {
+  if (analysis.decision === 'relevant') console.log(item.title);
+});
+
+watcher.start();
+// later: watcher.stop();
+```
+
+`watcher.isRunning` is a read-only boolean getter reflecting whether polling is active.
+
+---
+
+## `parseOpml(xml)`
+
+Parse an OPML subscription-list XML string into structured feed outlines, including nested folder/category outlines.
+
+```ts
+parseOpml(xml: string): {
+  title: string;
+  feeds: Array<{ title: string; xmlUrl: string; htmlUrl?: string; text?: string; category?: string }>
+}
+```
+
+```js
+import { parseOpml } from 'agentic-rss-parser';
+import { readFileSync } from 'node:fs';
+
+const { title, feeds } = parseOpml(readFileSync('./subscriptions.opml', 'utf8'));
+for (const feed of feeds) {
+  console.log(feed.category, feed.title, feed.xmlUrl);
+}
+```
+
+---
+
+## Storage adapter read/export methods
+
+Both `createStorage()` and `createMemoryStorage()` return the same `StorageAdapter` shape, which includes read and export methods beyond `hasProcessed` / `markProcessed`:
+
+### `storage.getAnalyses(opts?)`
+
+Query stored analyses joined with their source item.
+
+```ts
+getAnalyses(opts?: {
+  feedUrl?: string;
+  decision?: 'relevant' | 'ignore';
+  limit?: number;   // default 50, hard cap 1000
+  offset?: number;  // default 0
+}): StorageAnalysisRow[]
+```
+
+### `storage.pruneOlderThan(ttlDays)`
+
+Delete processed items and analyses older than `ttlDays`. Prevents unbounded growth in long-running deployments (e.g. a `createFeedWatcher` running for months).
+
+```ts
+pruneOlderThan(ttlDays: number): { deletedItems: number, deletedAnalyses: number }
+```
+
+### `storage.exportForEmbedding(opts?)`
+
+Format stored analyses into vector-database-ready documents — a `text` field summarising the item plus a flat `metadata` object.
+
+```ts
+exportForEmbedding(opts?: {
+  feedUrl?: string;
+  decision?: 'relevant' | 'ignore';  // default 'relevant'
+  limit?: number;                    // default 100
+}): Array<{
+  id: number;
+  text: string;       // "Title: ...\nSummary: ...\nImpact: ...\nTags: ..."
+  metadata: {
+    itemId: string;
+    feedUrl: string;
+    link: string | null;
+    decision: 'relevant' | 'ignore';
+    confidence: number;
+    publishedAt: string | null;
+    createdAt: string;
+  };
+}>
+```
+
+```js
+import { createStorage } from 'agentic-rss-parser';
+
+const storage = createStorage('./data/rss-agent.db');
+const docs = storage.exportForEmbedding({ limit: 200 });
+// docs[i].text / docs[i].metadata are ready to hand to your embedding model
+// and vector store of choice (Pinecone, Chroma, pgvector, etc.)
+```
+
+---
+
 ## `fetchFullArticle(url)`
 
 Fetch a URL and return its plain-text content (HTML stripped).

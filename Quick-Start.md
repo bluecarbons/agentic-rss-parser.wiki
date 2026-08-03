@@ -97,3 +97,26 @@ const results = await parser.parseFeed('https://example.com/feed', {
   model: { provider: 'openai', apiKey: process.env.OPENAI_API_KEY }
 });
 ```
+
+## 7. Import an OPML subscription list and watch it continuously
+
+```js
+import { parseOpml, createFeedWatcher } from 'agentic-rss-parser';
+import { readFileSync } from 'node:fs';
+
+const { feeds } = parseOpml(readFileSync('./subscriptions.opml', 'utf8'));
+
+const watcher = createFeedWatcher({
+  feedUrls: feeds.map((f) => f.xmlUrl),
+  intervalMs: 5 * 60_000,          // poll every 5 minutes
+  dbPath: './data/rss-agent.db'
+});
+
+watcher.on('result', ({ item, analysis }) => {
+  if (analysis.decision === 'relevant') console.log(item.title);
+});
+
+watcher.start();
+```
+
+See [Configuration](Configuration) and [API Reference](API-Reference) for the full `createFeedWatcher` event list and `parseOpml` output shape.

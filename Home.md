@@ -1,6 +1,6 @@
 # Agentic-RSS-Parser Wiki
 
-Welcome to the official documentation for **agentic-rss-parser v1.4.0** — an open-source, Node.js RSS/Atom parser with built-in heuristic and LLM-based relevance analysis, deduplication, enrichment, pluggable storage, a CLI, and an MCP server.
+Welcome to the official documentation for **agentic-rss-parser v1.6.1** — an open-source, Node.js RSS/Atom parser with built-in heuristic and LLM-based relevance analysis, deduplication, enrichment, OPML import, a continuous feed watcher, vector-DB export, pluggable storage, a CLI, and an MCP server.
 
 ## Pages
 
@@ -37,3 +37,5 @@ for (const { item, analysis } of results) {
 ```
 
 No API key required — the default `heuristic` provider works offline.
+
+Also new since v1.4.0: `parseOpml()` for importing OPML subscription lists, `createFeedWatcher()` for continuous background polling, and `storage.exportForEmbedding()` for shipping analysed items straight into a vector database. See [API Reference](https://github.com/bluecarbons/agentic-rss-parser/wiki/API-Reference) and [Configuration](https://github.com/bluecarbons/agentic-rss-parser/wiki/Configuration) for details.
