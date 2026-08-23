@@ -1,6 +1,6 @@
 # MCP Server
 
-agentic-rss-parser ships a Model Context Protocol (MCP) server that exposes its feed parsing and article fetching capabilities as tools to any MCP-compatible host (Claude Desktop, Cursor, Cline, custom orchestrators, etc.).
+agentic-rss-parser ships a Model Context Protocol (MCP) server that exposes feed parsing, database querying, and article fetching capabilities as tools and resources to any MCP-compatible host (Claude Desktop, Cursor, Cline, custom orchestrators, etc.).
 
 ## Starting the server
 
@@ -36,42 +36,32 @@ Add to `~/.config/claude/claude_desktop_config.json` (macOS: `~/Library/Applicat
 }
 ```
 
-## Available tools
+---
 
-### `fetch_rss_feed`
+## Available Tools
 
-Fetch and agentically analyse an RSS or Atom feed.
+### 1. `fetch_rss_feed`
+
+Fetch and agentically analyse an RSS, Atom, or JSON feed.
 
 **Parameters:**
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `url` | `string` | required | RSS or Atom feed URL |
+| `url` | `string` | required | RSS, Atom, or JSON feed URL |
 | `limit` | `number` | `10` | Max items to return (1–1000) |
 | `provider` | `'heuristic'\|'openai'\|'anthropic'\|'local'` | `'heuristic'` | Analysis backend |
-| `apiKey` | `string` | — | API key for `openai`/`anthropic`. Falls back to `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` from the MCP server process's environment when omitted. Not required for `heuristic`/`local`. |
+| `apiKey` | `string` | — | API key for `openai`/`anthropic`. Falls back to environment variables when using standard endpoints. |
 | `model` | `string` | provider default | Override the model ID for the selected provider |
-| `baseURL` | `string` | — | Override the provider's API base URL (e.g. a self-hosted OpenAI-compatible endpoint) |
+| `baseURL` | `string` | — | Override the provider's API base URL (custom endpoints require explicit `apiKey`) |
 
 **Returns:** JSON object `{ results, feedErrors }` where `results` is `Array<{ item, analysis }>`.
 
-**Example MCP call:**
-```json
-{
-  "name": "fetch_rss_feed",
-  "arguments": {
-    "url": "https://hnrss.org/frontpage",
-    "limit": 5,
-    "provider": "anthropic",
-    "apiKey": "sk-ant-...",
-    "model": "claude-sonnet-4-6"
-  }
-}
-```
+---
 
-### `fetch_full_article`
+### 2. `fetch_full_article`
 
-Fetch the full plain-text content of an article URL with HTML stripped. Useful for passing article body as context to a subsequent LLM call.
+Fetch the full plain-text content of an article URL with HTML stripped.
 
 **Parameters:**
 
@@ -81,25 +71,54 @@ Fetch the full plain-text content of an article URL with HTML stripped. Useful f
 
 **Returns:** `{ url, text }` — the URL and plain-text body.
 
-## Throttling
+---
 
-The server limits concurrent tool executions. Beyond the limit, requests queue and are processed in order — the server never rejects them with an error.
+### 3. `search_feed_history`
 
-| Setting | Default | Override |
-|---|---|---|
-| Max concurrent tool calls | `3` | `AGENTIC_RSS_MAX_CONCURRENCY` env var |
-| Hard cap | `16` | Not configurable |
+Search previously analyzed articles and intelligence in the persistent database.
 
-## `limit` semantics
+**Parameters:**
 
-`limit` controls how many **new** items are stored and returned. Items already in the deduplication store are skipped transparently — they do not count against the limit. This means calling `fetch_rss_feed` twice with `limit=5` on the same feed returns items 1–5 the first time and items 6–10 the second time (assuming at least 10 new items in the feed).
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `query` | `string` | required | Keyword query to search across titles, summaries, impact, and tags |
+| `limit` | `number` | `20` | Max results to return |
 
-## Error handling
+**Returns:** `{ query, results }`
 
-| Scenario | Response |
-|---|---|
-| Invalid URL | `-32602 Invalid params` |
-| Unknown provider string | `-32602 Invalid params` |
-| Feed fetch failure | `feedErrors` array in result (not a JSON-RPC error) |
-| LLM API key missing | `-32603 Internal error` with descriptive message |
-| LLM timeout (30 s) | `-32603 Internal error` |
+---
+
+### 4. `get_feed_statistics`
+
+Retrieve metrics about processed feeds, total analyses, and relevance ratios.
+
+**Returns:** `{ totalProcessed, totalAnalyses, relevantCount, ignoreCount, feedsCount }`
+
+---
+
+### 5. `prune_database`
+
+Prune cached feed items and analyses older than a specified number of days.
+
+**Parameters:**
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `ttlDays` | `number` | `30` | Number of days of data to retain |
+
+**Returns:** `{ ttlDays, deletedItems, deletedAnalyses }`
+
+---
+
+## Available Resources
+
+### `rss://analyses/latest`
+
+Read the latest relevant article analyses stored in the SQLite database formatted as JSON.
+
+---
+
+## Security & Credential Isolation
+
+- **Custom `baseURL` Isolation:** Environment API keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) are only used for official endpoints (`api.openai.com`, `api.anthropic.com`). If a custom `baseURL` is specified in tool parameters, `apiKey` must be explicitly passed in arguments to prevent credential leakage.
+- **SSRF Validation:** All feed URLs and custom `baseURL` endpoints are validated against IANA private/reserved IP blocklists.

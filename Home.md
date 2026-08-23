@@ -1,6 +1,6 @@
 # Agentic-RSS-Parser Wiki
 
-Welcome to the official documentation for **agentic-rss-parser v1.6.1** — an open-source, Node.js RSS/Atom parser with built-in heuristic and LLM-based relevance analysis, deduplication, enrichment, OPML import, a continuous feed watcher, vector-DB export, pluggable storage, a CLI, and an MCP server.
+Welcome to the official documentation for **agentic-rss-parser v1.7.0** — an open-source, Node.js RSS/Atom/JSON Feed parser with built-in heuristic and LLM-based relevance analysis, deduplication, HTTP conditional caching, article enrichment, OPML import, a continuous feed watcher, vector-DB export, pluggable storage, a CLI, and an MCP server.
 
 ## Pages
 
@@ -10,9 +10,9 @@ Welcome to the official documentation for **agentic-rss-parser v1.6.1** — an o
 | [Quick Start](Quick-Start) | Working code examples in 5 minutes |
 | [Architecture](Architecture) | Module map, data-flow, design decisions |
 | [API Reference](API-Reference) | Every exported function and class, with signatures |
-| [Configuration](Configuration) | All config knobs — concurrency, providers, signals, timeouts |
-| [Storage Adapters](Storage-Adapters) | SQLite adapter, in-memory adapter, custom adapters |
-| [MCP Server](MCP-Server) | Running as a Model Context Protocol tool server |
+| [Configuration](Configuration) | All config knobs — concurrency, providers, signals, custom prompts, timeouts |
+| [Storage Adapters](Storage-Adapters) | SQLite adapter, in-memory adapter, ETag caching, search, and custom adapters |
+| [MCP Server](MCP-Server) | Running as a Model Context Protocol tool & resource server |
 | [CLI](CLI) | `agentic-rss` command-line usage |
 | [Testing](Testing) | Running tests, writing new ones, deterministic patterns |
 | [Contributing](Contributing) | Branch workflow, PR checklist, sprint conventions |
@@ -21,7 +21,7 @@ Welcome to the official documentation for **agentic-rss-parser v1.6.1** — an o
 
 ## At a Glance
 
-```
+```bash
 npm install agentic-rss-parser
 ```
 
@@ -38,4 +38,10 @@ for (const { item, analysis } of results) {
 
 No API key required — the default `heuristic` provider works offline.
 
-Also new since v1.4.0: `parseOpml()` for importing OPML subscription lists, `createFeedWatcher()` for continuous background polling, and `storage.exportForEmbedding()` for shipping analysed items straight into a vector database. See [API Reference](https://github.com/bluecarbons/agentic-rss-parser/wiki/API-Reference) and [Configuration](https://github.com/bluecarbons/agentic-rss-parser/wiki/Configuration) for details.
+### What's New in v1.7.0:
+- **JSON Feed (v1 & v1.1)** — native parsing alongside RSS and Atom (`isJsonFeed`, `parseJsonFeed`).
+- **Podcast & Media Enclosures** — extracts `<enclosure>`, `<media:thumbnail>`, and `itunes:*` metadata.
+- **Persistent HTTP Caching** — automatic `ETag` and `Last-Modified` (HTTP 304) reuse in SQLite and memory storage.
+- **Database Search & Analytics** — keyword search across stored analyses (`storage.searchAnalyses()`) and database metrics (`storage.getStatistics()`).
+- **Custom Prompts** — customizable `systemPrompt` and `promptTemplate` in `createAnalyzer()`.
+- **Extended MCP Tools & Resources** — `search_feed_history`, `get_feed_statistics`, `prune_database`, and `rss://analyses/latest`.

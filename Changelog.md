@@ -4,6 +4,23 @@ All notable changes are documented here. Format follows [Keep a Changelog](https
 
 ---
 
+## [1.7.0] — 2026-08-23
+
+### Security
+- **MCP BaseURL Credential Exfiltration Guard** — Environment API keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) are no longer forwarded when a custom `baseURL` is specified in MCP tool calls. Custom proxy endpoints now require explicit `apiKey`.
+- **Prototype Pollution & Method Shadowing Fix** — `toJsObject()` uses `Object.hasOwn(res, name)` to prevent collisions with `Object.prototype` methods (`toString`, `valueOf`) and sanitizes reserved object keys (`__proto__`, `constructor`, `prototype`).
+- **XML Entity Decoding DoS Prevention** — Added bounds checking (`0 <= codePoint <= 0x10FFFF`) before calling `String.fromCodePoint()` in `unescapeEntities()`.
+- **XML Nesting Depth Guard** — Enforced `MAX_XML_DEPTH = 128` cap in `parseXml()` to reject deeply nested XML bombs.
+- **SSRF CIDR Blocklist Hardening** — Blocked all remaining IANA reserved ranges, including multicast (`224.0.0.0/4`), reserved Class E (`240.0.0.0/4`), documentation (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`, `2001:db8::/32`), benchmarking (`198.18.0.0/15`), 6to4 (`2002::/16`), and discard (`100::/64`) prefixes.
+
+### Added
+- **JSON Feed (v1 & v1.1) Support** — Native detection and parsing for JSON Feed specification alongside RSS and Atom (`isJsonFeed`, `parseJsonFeed`).
+- **Podcast & Media RSS Enclosure Normalization** — Extracted `<enclosure>` audio/video metadata, `<media:thumbnail>`/`<media:content>`, and iTunes podcast tags (`itunes:duration`, `itunes:episode`, `itunes:author`, `itunes:image`).
+- **Persistent HTTP Caching (ETag / Last-Modified)** — Added `feed_cache` table to SQLite and memory storage. Automatic conditional GET handling with HTTP 304 Not Modified.
+- **Database Search & Analytics APIs** — Added `storage.searchAnalyses(query, opts)` for keyword searches across stored articles, and `storage.getStatistics()` for database metrics.
+- **Custom Prompts & Prompt Templates** — `createAnalyzer()` now accepts `systemPrompt` and `promptTemplate` for domain-specific evaluation workflows.
+- **Expanded MCP Server Tools & Resources** — Added `search_feed_history`, `get_feed_statistics`, and `prune_database` tools, plus the `rss://analyses/latest` MCP resource endpoint.
+
 ## [1.6.1] — 2026-07-30
 
 ### Fixed

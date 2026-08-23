@@ -1,6 +1,6 @@
 # Storage Adapters
 
-The `StorageAdapter` interface is duck-typed — any object implementing these six methods is accepted by `runAgenticParser({ storage: myAdapter })`.
+The `StorageAdapter` interface is duck-typed — any object implementing this interface is accepted by `runAgenticParser({ storage: myAdapter })`.
 
 ## Interface
 
@@ -17,8 +17,17 @@ interface StorageAdapter {
     summary: string; impact: string;
     actionItems: string[]; tags: string[];
   }): void;
+  getFeedCache?(feedUrl: string): { etag: string | null; lastModified: string | null } | null;
+  setFeedCache?(feedUrl: string, cacheData: { etag?: string | null; lastModified?: string | null }): void;
   getAnalyses(opts?: GetAnalysesOptions): StorageAnalysisRow[];
+  searchAnalyses?(query: string, opts?: { limit?: number }): StorageAnalysisRow[];
+  getStatistics?(): { totalProcessed: number; totalAnalyses: number; relevantCount: number; ignoreCount: number; feedsCount: number };
   pruneOlderThan(ttlDays: number): { deletedItems: number; deletedAnalyses: number };
+  exportForEmbedding(opts?: { feedUrl?: string; decision?: 'relevant' | 'ignore'; limit?: number }): Array<{
+    id: string;
+    text: string;
+    metadata: Record<string, unknown>;
+  }>;
   close(): void;
 }
 ```
@@ -35,19 +44,13 @@ import { createStorage } from 'agentic-rss-parser';
 const storage = createStorage('/var/lib/myapp/rss.db');
 ```
 
-The schema is created automatically on first use (two tables: `processed_items`, `analyses`; two indexes).
-
-**Pruning old records:**
-
-```js
-const { deletedItems, deletedAnalyses } = storage.pruneOlderThan(30); // 30-day TTL
-```
+The schema is created automatically on first use (`processed_items`, `analyses`, `feed_cache`).
 
 ---
 
 ## `createMemoryStorage()` — In-memory (any Node version)
 
-Data stored in `Map` instances. Lost when the process exits. Ideal for:
+Data stored in memory maps. Lost when the process exits. Ideal for:
 - Unit and integration tests
 - Node 18/20 environments
 - Stateless / serverless deployments
@@ -56,104 +59,53 @@ Data stored in `Map` instances. Lost when the process exits. Ideal for:
 import { createMemoryStorage } from 'agentic-rss-parser';
 
 const storage = createMemoryStorage();
-
-// Backdate for migration / testing
-storage.markProcessed({
-  id: 'abc',
-  feedUrl: 'https://example.com/feed',
-  title: 'Old item',
-  link: 'https://example.com/1',
-  processedAt: '2024-01-01T00:00:00.000Z'  // honour past timestamp
-});
 ```
 
 ---
 
-## `getAnalyses(opts?)` — querying stored analyses
+## HTTP Conditional Caching (`getFeedCache` / `setFeedCache`)
 
-```js
-const rows = storage.getAnalyses({
-  feedUrl: 'https://example.com/feed',  // filter by feed
-  decision: 'relevant',                 // 'relevant' | 'ignore'
-  limit: 20,                            // default 50, max 1000
-  offset: 0
-});
-```
-
-Each returned row contains:
-- `id`, `item_id`, `decision`, `confidence`, `summary`, `impact`
-- `actionItems` (Array), `tags` (Array)
-- `created_at`, `feed_url`, `title`, `link`, `published_at`, `processed_at`
+Both `createStorage` and `createMemoryStorage` store `ETag` and `Last-Modified` timestamps per feed URL. When `runAgenticParser` polls a feed:
+1. It looks up cached headers in storage.
+2. It sends `If-None-Match` and `If-Modified-Since`.
+3. If the server responds `304 Not Modified`, network payload transfer is avoided and XML/LLM parsing is skipped.
 
 ---
 
-## `exportForEmbedding(opts?)` — vector database export
+## `searchAnalyses(query, opts?)` — Keyword Search
 
-Available on both `createStorage()` and `createMemoryStorage()`. Formats stored analyses into ready-to-embed documents:
+Search stored analyses across titles, summaries, impacts, and tags:
 
 ```js
-const docs = storage.exportForEmbedding({
-  feedUrl: 'https://example.com/feed',  // optional filter
-  decision: 'relevant',                 // default 'relevant'
-  limit: 100                            // default 100
-});
+const matches = storage.searchAnalyses('vulnerability', { limit: 10 });
+for (const match of matches) {
+  console.log(match.title, match.summary);
+}
+```
 
-// docs[i] = {
-//   id, text: "Title: ...\nSummary: ...\nImpact: ...\nTags: ...",
-//   metadata: { itemId, feedUrl, link, decision, confidence, publishedAt, createdAt }
+---
+
+## `getStatistics()` — Database Metrics
+
+```js
+const stats = storage.getStatistics();
+// {
+//   totalProcessed: 150,
+//   totalAnalyses: 150,
+//   relevantCount: 35,
+//   ignoreCount: 115,
+//   feedsCount: 12
 // }
 ```
 
-Pass `docs[i].text` through your embedding model and store the vector with `docs[i].metadata` in Pinecone, Chroma, pgvector, or any other vector store.
-
 ---
 
-## Writing a custom adapter
-
-Any backend works. Example using `better-sqlite3` for Node 18/20:
+## `exportForEmbedding(opts?)` — Vector DB Export
 
 ```js
-import Database from 'better-sqlite3';
-
-function createBetterSqliteStorage(dbPath) {
-  const db = new Database(dbPath);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS processed_items (
-      id TEXT PRIMARY KEY,
-      feed_url TEXT, title TEXT, link TEXT,
-      published_at TEXT, processed_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-    CREATE TABLE IF NOT EXISTS analyses (
-      id TEXT PRIMARY KEY, item_id TEXT,
-      decision TEXT, confidence INTEGER,
-      summary TEXT, impact TEXT,
-      action_items TEXT, tags TEXT,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    );
-  `);
-  return {
-    hasProcessed: (id) => Boolean(db.prepare('SELECT 1 FROM processed_items WHERE id=?').get(id)),
-    markProcessed: (item) => db.prepare(
-      'INSERT OR IGNORE INTO processed_items (id,feed_url,title,link,published_at) VALUES (?,?,?,?,?)'
-    ).run(item.id, item.feedUrl, item.title, item.link, item.publishedAt),
-    saveAnalysis: (itemId, a) => db.prepare(
-      'INSERT OR IGNORE INTO analyses (id,item_id,decision,confidence,summary,impact,action_items,tags) VALUES (?,?,?,?,?,?,?,?)'
-    ).run(a.id, itemId, a.decision, a.confidence, a.summary, a.impact, JSON.stringify(a.actionItems), JSON.stringify(a.tags)),
-    getAnalyses: (opts = {}) => db.prepare('SELECT * FROM analyses LIMIT ? OFFSET ?').all(opts.limit ?? 50, opts.offset ?? 0),
-    pruneOlderThan: (days) => {
-      const cut = new Date(Date.now() - days * 86400000).toISOString();
-      const da = db.prepare("DELETE FROM analyses WHERE item_id IN (SELECT id FROM processed_items WHERE processed_at < ?)").run(cut).changes;
-      const di = db.prepare("DELETE FROM processed_items WHERE processed_at < ?").run(cut).changes;
-      return { deletedItems: di, deletedAnalyses: da };
-    },
-    close: () => db.close()
-  };
-}
-
-import { runAgenticParser } from 'agentic-rss-parser';
-
-const { results } = await runAgenticParser({
-  feedUrls: ['https://example.com/feed'],
-  storage: createBetterSqliteStorage('./rss.db')
+const docs = storage.exportForEmbedding({
+  feedUrl: 'https://example.com/feed',
+  decision: 'relevant',
+  limit: 100
 });
 ```
