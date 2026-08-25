@@ -1,6 +1,6 @@
 # Agentic-RSS-Parser Wiki
 
-Welcome to the official documentation for **agentic-rss-parser v1.7.0** — an open-source, Node.js RSS/Atom/JSON Feed parser with built-in heuristic and LLM-based relevance analysis, deduplication, HTTP conditional caching, article enrichment, OPML import, a continuous feed watcher, vector-DB export, pluggable storage, a CLI, and an MCP server.
+Welcome to the official documentation for **agentic-rss-parser v1.7.1** — an open-source, Node.js RSS/Atom/JSON Feed parser with built-in heuristic and LLM-based relevance analysis, deduplication, HTTP conditional caching, article enrichment, OPML import, a continuous feed watcher, vector-DB export, pluggable storage, a CLI, and an MCP server.
 
 ## Pages
 
